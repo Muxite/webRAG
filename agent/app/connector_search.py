@@ -355,7 +355,7 @@ class ConnectorSearch(ConnectorHttp):
 
 #: Every name ``create_search_backend`` dispatches on. Anything else raises, it does not fall
 #: through to the paid default.
-SEARCH_PROVIDERS: Tuple[str, ...] = ("serper", "brave", "searxng", "corpus")
+SEARCH_PROVIDERS: Tuple[str, ...] = ("serper", "brave", "searxng", "research", "corpus")
 
 
 def create_search_backend(config: ConnectorConfig) -> ConnectorSearch:
@@ -391,6 +391,11 @@ def create_search_backend(config: ConnectorConfig) -> ConnectorSearch:
         from agent.app.connector_search_searxng import ConnectorSearchXNG
 
         return ConnectorSearchXNG(config)
+    if provider == "research":
+        # Keyless research shim (sharp-search, SearXNG fallback) at RESEARCH_SHIM_URL.
+        from agent.app.connector_search_searxng import ConnectorSearchResearch
+
+        return ConnectorSearchResearch(config)
     if provider == "corpus":
         # Frozen recorded corpus, ranked locally: $0, no network, deterministic across runs.
         # Lazy for the same circular-import reason as the two branches around it.

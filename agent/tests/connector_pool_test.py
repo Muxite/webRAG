@@ -33,7 +33,7 @@ def _patched_pool(pool_size: int):
          patch.object(runner, "create_search_backend", _FakeConnector), \
          patch.object(runner, "ConnectorHttp", _FakeConnector), \
          patch.object(runner, "ConnectorChroma", _FakeConnector), \
-         patch.object(runner, "ConnectorBrowser", _FakeConnector):
+         patch.object(runner, "create_page_fallback", _FakeConnector):
         config = object()
         return runner._build_connector_pool(config, pool_size), config
 

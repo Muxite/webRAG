@@ -25,6 +25,7 @@ from agent.app.connector_llm import ConnectorLLM
 from agent.app.connector_search import create_search_backend
 from agent.app.connector_http import ConnectorHttp
 from agent.app.connector_browser import ConnectorBrowser
+from agent.app.connector_reader import create_page_fallback
 from agent.app.connector_chroma import ConnectorChroma
 from agent.app.agent_io import AgentIO
 from agent.app.telemetry import TelemetrySession
@@ -54,7 +55,7 @@ class InterfaceAgent:
         self.connector_search = create_search_backend(self.config)
         self.connector_http = ConnectorHttp(self.config)
         self.connector_chroma = ConnectorChroma(self.config)
-        self.connector_browser = ConnectorBrowser(self.config)
+        self.connector_browser = create_page_fallback(self.config)
         
         self._consumer_task: Optional[asyncio.Task] = None
         self._heartbeat_task: Optional[asyncio.Task] = None

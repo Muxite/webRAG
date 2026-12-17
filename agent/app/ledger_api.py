@@ -47,6 +47,7 @@ from shared.request_result import RequestResult
 
 from agent.app.agent_io import AgentIO
 from agent.app.connector_browser import ConnectorBrowser
+from agent.app.connector_reader import create_page_fallback
 from agent.app.connector_chroma import ConnectorChroma
 from agent.app.connector_http import ConnectorHttp
 from agent.app.connector_search import ConnectorSearch, create_search_backend
@@ -345,7 +346,7 @@ def build_connectors(sources: Optional[Sequence[Source]] = None,
     if sources is None:
         return Connectors(llm=ConnectorLLM(config), search=create_search_backend(config),
                           http=ConnectorHttp(config), chroma=ConnectorChroma(config),
-                          browser=ConnectorBrowser(config), config=config)
+                          browser=create_page_fallback(config), config=config)
     documents = [{"url": source.url, "title": source.title or title_from_url(source.url),
                   "description": (source.text or "")[:400], "text": source.text}
                  for source in sources]
@@ -376,7 +377,7 @@ async def _resolve_sources(items: Sequence[Any],
     if not pending:
         return sources, failures
     http = ConnectorHttp(config)
-    browser = ConnectorBrowser(config)
+    browser = create_page_fallback(config)
     fetcher = AgentIO(connector_llm=None, connector_search=None, connector_http=http,
                       connector_chroma=None, connector_browser=browser)
     fetched: Dict[str, str] = {}

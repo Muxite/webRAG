@@ -41,6 +41,7 @@ from agent.app.connector_search import ConnectorSearch, create_search_backend
 from agent.app.connector_http import ConnectorHttp
 from agent.app.connector_chroma import ConnectorChroma
 from agent.app.connector_browser import ConnectorBrowser
+from agent.app.connector_reader import create_page_fallback
 from shared.connector_config import ConnectorConfig
 from agent.app.idea_dag_settings import load_idea_dag_settings
 from agent.app.testing.test_module import IdeaTestModule
@@ -113,7 +114,7 @@ def _make_connector_set(config: ConnectorConfig) -> Dict[str, Any]:
         "search": create_search_backend(config),
         "http": ConnectorHttp(config),
         "chroma": ConnectorChroma(config),
-        "browser": ConnectorBrowser(config),
+        "browser": create_page_fallback(config),
     }
 
 

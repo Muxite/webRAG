@@ -90,6 +90,9 @@ services:
     environment:
       - AGENT_STATUS_TIME=0.6
     restart: unless-stopped
+    extra_hosts:
+      # Lets SEARCH_PROVIDER=research / PAGE_READER=research reach a shim on the host.
+      - "host.docker.internal:host-gateway"
     networks:
       - enet
 
@@ -159,6 +162,9 @@ services:
     env_file:
       - .env
       - keys.env
+    extra_hosts:
+      # Lets SEARCH_PROVIDER=research / PAGE_READER=research reach a shim on the host.
+      - "host.docker.internal:host-gateway"
     networks:
       - enet
 
@@ -258,6 +264,9 @@ services:
     env_file:
       - .env
       - keys.env
+    extra_hosts:
+      # Lets SEARCH_PROVIDER=research / PAGE_READER=research reach a shim on the host.
+      - "host.docker.internal:host-gateway"
     networks:
       - enet
 
@@ -323,6 +332,9 @@ services:
     volumes:
       - ../agent/idea_test_results:/app/agent/idea_test_results
       - ../agent/app/idea_tests:/app/agent/app/idea_tests
+    extra_hosts:
+      # Lets SEARCH_PROVIDER=research / PAGE_READER=research reach a shim on the host.
+      - "host.docker.internal:host-gateway"
     networks:
       - enet
 
@@ -350,6 +362,9 @@ services:
     volumes:
       - ../agent/idea_test_results:/app/agent/idea_test_results
       - ../agent/app/idea_tests:/app/agent/app/idea_tests
+    extra_hosts:
+      # Lets SEARCH_PROVIDER=research / PAGE_READER=research reach a shim on the host.
+      - "host.docker.internal:host-gateway"
     networks:
       - enet
 
@@ -377,6 +392,9 @@ services:
     volumes:
       - ../agent/idea_test_results:/app/agent/idea_test_results
       - ../agent/app/idea_tests:/app/agent/app/idea_tests
+    extra_hosts:
+      # Lets SEARCH_PROVIDER=research / PAGE_READER=research reach a shim on the host.
+      - "host.docker.internal:host-gateway"
     networks:
       - enet
 
@@ -402,6 +420,9 @@ services:
     volumes:
       - ../agent/idea_test_results:/app/agent/idea_test_results
       - ../agent/app/idea_tests:/app/agent/app/idea_tests
+    extra_hosts:
+      # Lets SEARCH_PROVIDER=research / PAGE_READER=research reach a shim on the host.
+      - "host.docker.internal:host-gateway"
     networks:
       - enet
 
@@ -485,6 +506,9 @@ services:
       - .env
       - keys.env
     restart: unless-stopped
+    extra_hosts:
+      # Lets SEARCH_PROVIDER=research / PAGE_READER=research reach a shim on the host.
+      - "host.docker.internal:host-gateway"
     networks:
       - enet
 

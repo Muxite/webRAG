@@ -36,7 +36,11 @@ counts on this page were stale because of that gap, now fixed.
 ### Web search
 | Variable | Notes |
 |---|---|
-| `SEARCH_API_KEY` | Key for the agent's web-search tool. |
+| `SEARCH_API_KEY` | Key for the agent's web-search tool (Serper/Brave). Not needed for `research`, `searxng` or `corpus`. |
+| `SEARCH_PROVIDER` | `serper` (default), `brave`, `research`, `searxng`, `corpus`. Unknown names fail closed. |
+| `RESEARCH_SHIM_URL` | Research shim base URL for `SEARCH_PROVIDER=research` and `PAGE_READER=research*` (default `http://host.docker.internal:8899`). |
+| `PAGE_READER` | Visit fallback on bot blocks/transport failures: `browser` (default, Playwright Chromium), `research` (shim `/read`), `research+browser`. |
+| `SEARXNG_URL` | SearXNG base URL for `SEARCH_PROVIDER=searxng` (default `http://searxng:8080`). |
 
 ### Auth / Supabase
 | Variable | Notes |

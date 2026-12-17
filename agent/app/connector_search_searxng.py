@@ -29,6 +29,11 @@ DEFAULT_SEARXNG_URL = "http://searxng:8080"
 
 
 class ConnectorSearchXNG(ConnectorSearch):
+    #: Label in the shared ``search_init`` telemetry bucket and in log lines.
+    provider_name = "searxng"
+    #: Extra query params on the health probe only (the research shim takes ``nocache=1``).
+    probe_params: Dict[str, str] = {}
+
     """Search via a self-hosted SearXNG instance. No API key required or used.
 
     :param connector_config: Shared connector configuration.
@@ -45,22 +50,23 @@ class ConnectorSearchXNG(ConnectorSearch):
         if self.search_api_ready:
             return True
 
-        self.logger.info("Probing SearXNG search API...")
+        self.logger.info(f"Probing {self.provider_name} search API...")
         started_at = time.perf_counter()
         result = await self._probe_search_init(
-            "GET", self.url, retries=2, params={"q": "health check", "format": "json"}
+            "GET", self.url, retries=2,
+            params={"q": "health check", "format": "json", **self.probe_params},
         )
         if result.error or result.status != 200:
             self.logger.warning(
-                f"SearXNG health probe failed with status {result.status}: {result.data}"
+                f"{self.provider_name} health probe failed with status {result.status}: {result.data}"
             )
             self.search_api_ready = False
-            self._record_search_init("searxng", started_at, success=False, result=result)
+            self._record_search_init(self.provider_name, started_at, success=False, result=result)
             return False
 
-        self.logger.info("SearXNG search API OPERATIONAL")
+        self.logger.info(f"{self.provider_name} search API OPERATIONAL")
         self.search_api_ready = True
-        self._record_search_init("searxng", started_at, success=True)
+        self._record_search_init(self.provider_name, started_at, success=True)
         return True
 
     async def query_search(self, query: str, count: int = 10) -> Optional[List[Dict[str, str]]]:
@@ -91,11 +97,11 @@ class ConnectorSearchXNG(ConnectorSearch):
                 payload={"query": query, "count": count, "status": result.status},
                 error=str(result.data),
             )
-            raise RuntimeError(f"SearXNG query failed: status={result.status} data={result.data}")
+            raise RuntimeError(f"{self.provider_name} query failed: status={result.status} data={result.data}")
 
         data = result.data
         if not isinstance(data, dict):
-            raise RuntimeError(f"Unexpected SearXNG response type: {type(data).__name__}")
+            raise RuntimeError(f"Unexpected {self.provider_name} response type: {type(data).__name__}")
 
         safe_count = max(1, int(count))
         collected: List[Dict[str, str]] = []
@@ -125,3 +131,20 @@ class ConnectorSearchXNG(ConnectorSearch):
             payload={"query": query, "count": count, "results": len(collected)},
         )
         return collected
+
+
+class ConnectorSearchResearch(ConnectorSearchXNG):
+    """Search through a research shim (sharp-search first, SearXNG fallback) at ``$RESEARCH_SHIM_URL``.
+
+    The shim serves the SearXNG ``/search?format=json`` contract, so only the base URL and label
+    differ. In a 2026-12-16 benchmark it returned hits on 28/30 queries vs 1/30 for a bare SearXNG
+    whose upstream engines were being suspended. Keyless and $0, like ``searxng``.
+    """
+
+    provider_name = "research"
+    probe_params = {"nocache": "1"}
+
+    def __init__(self, connector_config: ConnectorConfig, base_url: Optional[str] = None):
+        from agent.app.connector_reader import research_shim_url
+
+        super().__init__(connector_config, base_url=research_shim_url(base_url))
