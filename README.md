@@ -1,15 +1,33 @@
-# Euglena
+# Euglena (webRAG)
 
-A scalable Graph-of-Thoughts (GoT) agent service for web research using task decomposition and parallel reasoning to increase accuracy and reduce cost. 
+**Make a cheap model's web-research answer auditable: every claim pinned to a verbatim span on a fetched page, every number derived by unit-checked code, every verdict (ANSWER / PARTIAL / ABSTAIN) computed, not guessed, and every run replayable at $0.**
 
-Euglena is an agent with web crawling and retrieval-augmented generation. Tasks decompose into parallel subproblems (search, visit, save, think) and merge into structured deliverables. Context persists in ChromaDB. Cost efficiency is maximized through dynamic beam-width and a token-efficient workflow that benefits cheaper models through structured reasoning.
+| | |
+|---|---|
+| **Value** | gpt-5-mini + a compiled plan matched gemini-3.1-pro's score (0.896) at **10% of the cost**; gpt-4.1-nano reached 93% at **1/85th**. The Ledger's certify chain rejects wrong answers: 6.7% risk at 10.4% coverage vs a 63.5% base wrong-rate. |
+| **Live line** | **Euglena Ledger** (`agent/app/ledger_api.py`, `scripts/ledger_run.py`): question + sources in, claim ledger + derivation graph + verdict out. |
+| **Engine** | Graph-of-Thoughts DAG (expand, evaluate, merge, finalize) over search / visit / think / save leaves, ChromaDB memory, dedup, dynamic beam. |
+| **Retrieval** | Pluggable search (Serper, Brave, SearXNG, research shim, frozen corpus) and page fetch (aiohttp, then research shim and/or headless Chromium on bot blocks). See the backend table below. |
+| **Tests** | ~9.4k offline tests, no keys, no network, no spend: `docker compose --profile test run --rm agent-test`. |
+| **Status** | The hosted product (<https://euglena.vercel.app/>) is in low-maintenance mode on the local Docker backend; research continues on the Ledger. Evidence and retractions: [STATE_OF_EVIDENCE](docs/STATE_OF_EVIDENCE_2026-09-07.md). |
 
-**Live:** <https://euglena.vercel.app/>
+### Search and fetch backends
 
-**Ops (2026-03):** The Euglena product is winding down. Current production runs on the **local
-backend** (this host, via Docker Compose + Tailscale Funnel), not AWS — see Quick Start below. The
-ECS/ECR/CloudWatch deploy path remains in-repo and functional as a secondary/legacy option, not
-the documented default anymore.
+| Env | Value | Cost | Use when |
+|---|---|---|---|
+| `SEARCH_PROVIDER` | `serper` (default) | paid key | Production quality, Google results. |
+| | `brave` | paid key | Serper quota gone. |
+| | `research` | $0, keyless | **Recommended $0 default.** A research shim (sharp-search first, SearXNG fallback) at `RESEARCH_SHIM_URL`. In a Dec 2026 benchmark it returned hits on 28/30 queries vs 1/30 for a bare SearXNG whose engines were being suspended. |
+| | `searxng` | $0, keyless | Self-hosted SearXNG at `SEARXNG_URL` (codebench sandbox). |
+| | `corpus` | $0, offline | Deterministic replay from a frozen corpus (`LEDGER_CORPUS_DIR`). |
+| `PAGE_READER` | `browser` (default) | local CPU | Headless Chromium on 401/403/429/503 and transport failures. |
+| | `research` | $0 | The shim's `GET /read?url=` (site adapters, then sharp-search, which passes bot checks). Pages read in the same benchmark: **27/36 vs 14/36** for plain fetch. No Chromium launched. |
+| | `research+browser` | $0 | Shim first, Chromium if it fails. |
+
+Unknown values fail closed (a typo never falls through to a paid backend). Any server that speaks
+`GET /search?q=..&format=json` (SearXNG shape) and `GET /read?url=..` (`{ok, text, title}`) works
+as the shim; inside Docker point `RESEARCH_SHIM_URL` at the host (default
+`http://host.docker.internal:8899`) and make sure the shim listens on an address the container can reach.
 
 ## How It Works
 
@@ -237,7 +255,7 @@ and lessons: [`agent/app/ADAPTIVE_ENGINE.md`](agent/app/ADAPTIVE_ENGINE.md).
 
 - **Graph-of-Thought reasoning**: Tasks decompose into parallel subproblems (search, visit, think, save), then merge results upward through the DAG into structured deliverables
 - **Dual execution modes**: `graph` (parallel branching with best-first selection) and `sequential` (generate then pick, single path depth first) for A/B comparison
-- **Bot-resistant web access**: Primary `aiohttp` connector with automatic `undetected-chromedriver` fallback on 403/401
+- **Bot-resistant web access**: Primary `aiohttp` connector with a pluggable fallback on bot blocks and transport failures: headless Chromium (Playwright), a sharp-search research shim, or both (`PAGE_READER`)
 - **Long-term memory (RAG)**: Crawled content is chunked and embedded into ChromaDB, queryable across tasks and reasoning steps
 - **Dynamic beam width**: Branching factor adapts to score quality. Expands exploration when scores are low, narrows when confident
 - **Deduplication and pruning**: Candidate thoughts are deduplicated by embedding similarity. Low-scoring nodes are pruned to save budget
@@ -319,7 +337,7 @@ Visualizations are automatically generated after test runs and saved to `agent/i
 |---|---|
 | Frontend | React, Vite, Supabase Auth |
 | Backend | FastAPI, RabbitMQ, Redis, ChromaDB, Supabase |
-| Agent | Graph-of-Thought engine, OpenAI LLMs, web search (Serper/Brave), undetected-chromedriver |
+| Agent | Graph-of-Thought engine, OpenAI LLMs, web search (Serper/Brave/SearXNG/research shim/frozen corpus), Playwright Chromium |
 | Infra | Local Docker Compose on-host (current production path, via Tailscale Funnel); AWS ECS, ECR, CloudWatch, Lambda autoscaling remain available as a secondary/legacy path |
 
 ## Quick Start
@@ -407,9 +425,10 @@ IDEA_TEST_MODE=benchmark docker compose --profile test run --rm idea-test
 ```
 
 The equivalent host invocation, for a checkout with a `.venv`, is
-`PYTHONPATH=.:services:agent ./.venv/bin/python -m pytest -q agent/tests`. The container run
-differs in one respect: `consol` publishes no wheel for the image's Python 3.10, so five
-optional-dependency tests skip there.
+`PYTHONPATH=.:services:agent ./.venv/bin/python -m pytest -q agent/tests`. Images run Python 3.12
+(3.10 reached end of life in Oct 2026); the suite is also green on 3.13 with the latest
+release of every dependency. `consol` (Python >= 3.11) is an optional extra, so its five tests
+skip unless it is installed.
 
 ### Running Benchmarks
 
@@ -447,15 +466,18 @@ Key environment variables for testing:
 ## Repo Layout
 
 ```
+agent/            Agent (GoT engine, Ledger, connectors, ~9.4k offline tests)
 services/
-  agent/          Agent service (GoT engine, connectors, tests)
   gateway/        FastAPI gateway, task intake, Supabase sync
+  connector_api/  HTTP API over the connectors
+  apicli/         CLI client
   shared/         Connector configs, models, storage helpers
-  metrics/        CloudWatch queue-depth publisher
-  lambda_autoscaling/  ECS autoscaler
-frontend/         React web UI
-scripts/          Deployment, diagnostics, audits
-docs/             Architecture, security, benchmark plots
+  _legacy-aws/    CloudWatch metrics, Lambda autoscaler, ECS task definitions
+frontend/         React web UI (Vite)
+badmodel-lab/     Weak/local model lab (Ollama rosters, tier list)
+codebench/        Network-isolated coding sandbox benchmark
+scripts/          Benchmarks, reports, deploy, audits
+docs/             Ledger, evidence, architecture, benchmark plots
 ```
 
 ## Documentation
