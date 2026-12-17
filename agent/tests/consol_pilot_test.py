@@ -14,8 +14,8 @@ import pytest
 from agent.app.testing import consol_pilot
 
 # Sections (b) and (c) exercise the REAL ConSol confidence model, which is an OPTIONAL
-# dependency: `consol` publishes no wheel for Python < 3.11, so it is absent from the
-# 3.10 agent image the compose `test` profile runs in. Skipping there (rather than
+# dependency: `consol` needs Python >= 3.11 and is not in agent/requirements.txt, so it is
+# absent from the agent image the compose `test` profile runs in. Skipping there (rather than
 # failing) keeps the containerized suite honest about what it could not exercise; the
 # fallback-when-absent behavior is covered by section (d), which needs no import.
 _needs_consol = pytest.mark.skipif(
