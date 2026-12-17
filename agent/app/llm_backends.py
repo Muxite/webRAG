@@ -19,7 +19,7 @@ from openai import APIError, APIStatusError, AsyncOpenAI
 from shared.connector_config import ConnectorConfig
 
 
-def _sdk_client_kwargs(config: ConnectorConfig) -> dict[str, Any]:
+def _sdk_client_kwargs(config: ConnectorConfig, sdk: Any = None) -> dict[str, Any]:
     """Shared timeout/retry kwargs for the AsyncOpenAI / AsyncAnthropic SDK clients.
 
     A bounded read timeout turns a stalled completion (the barrage's "llm_query that
@@ -29,11 +29,18 @@ def _sdk_client_kwargs(config: ConnectorConfig) -> dict[str, Any]:
     stays the single retry authority — otherwise two retry layers stack and a transient
     failure silently multiplies latency.
 
+    The ``Timeout`` comes from the SDK itself (``openai.Timeout`` / ``anthropic.Timeout``), never
+    from ``httpx`` directly: openai 3.x moved to ``httpx2`` and rejects an ``httpx.Timeout`` with
+    a TypeError on the first call, so a fresh image build broke every completion.
+
     :param config: Shared connector configuration.
+    :param sdk: The SDK module whose ``Timeout`` to use (default ``openai``).
     :returns: kwargs to pass to the SDK client constructor.
     """
+    if sdk is None:
+        import openai as sdk
     return {
-        "timeout": httpx.Timeout(config.llm_read_timeout, connect=config.llm_connect_timeout),
+        "timeout": sdk.Timeout(config.llm_read_timeout, connect=config.llm_connect_timeout),
         "max_retries": 0,
     }
 
@@ -736,7 +743,7 @@ class AnthropicMessagesBackend(LLMBackend):
         import anthropic
 
         api_key = self.config.llm_api_key if self.config.llm_api_key is not None else ""
-        kwargs: dict[str, Any] = {"api_key": api_key, **_sdk_client_kwargs(self.config)}
+        kwargs: dict[str, Any] = {"api_key": api_key, **_sdk_client_kwargs(self.config, anthropic)}
         if self.config.llm_api_url:
             kwargs["base_url"] = self.config.llm_api_url
         return anthropic.AsyncAnthropic(**kwargs)
