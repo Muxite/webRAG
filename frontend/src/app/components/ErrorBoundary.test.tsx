@@ -58,13 +58,17 @@ describe("ErrorBoundary", () => {
     );
     expect(screen.getByRole("alert")).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: /Try again/i }));
-
+    // Swap in a healthy child first: resetting while the child still throws just re-enters
+    // the error state, which is what the old order of these two steps tested by accident.
     rerender(
       <ErrorBoundary>
         <Toggleable />
       </ErrorBoundary>
     );
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: /Try again/i }));
+
     expect(screen.getByText("child rendered")).toBeInTheDocument();
     errorSpy.mockRestore();
   });
