@@ -1,0 +1,182 @@
+{
+ "hero": {
+  "title": "Euglena",
+  "value": "Web research a cheap model can be audited on: claims pinned to quoted spans, numbers derived by unit-checked code, verdicts computed, runs replayable at $0.",
+  "proof": "6.7% vs 63.5%",
+  "proof_label": "wrong rate of certified answers vs base wrong rate, at 10.4% coverage \u00b7 192 cells, 4 local models, frozen-corpus replay",
+  "kicker": "python \u00b7 research ledger \u00b7 docker \u00b7 local models",
+  "effect": "proj-euglena-bench",
+  "seed": 3,
+  "effect_params": {
+   "col_w": 0.1,
+   "row_h": 0.045,
+   "order": "mean"
+  }
+ },
+ "diagram": {
+  "title": "Euglena Ledger: question in, auditable verdict out",
+  "note": "the model gathers; code derives, checks and decides",
+  "hot_label": "the path from a fetched page to a certified answer",
+  "zones": [
+   {
+    "label": "in",
+    "role": "io",
+    "modules": [
+     {
+      "label": "the caller",
+      "nodes": [
+       {
+        "id": "q",
+        "label": "question + sources",
+        "sub": "ledger_api.run()",
+        "shape": "doc",
+        "hot": true
+       }
+      ]
+     },
+     {
+      "label": "SEARCH_PROVIDER / PAGE_READER",
+      "role": "external",
+      "nodes": [
+       {
+        "id": "web",
+        "label": "live web",
+        "sub": "Serper, Brave, SearXNG, shim",
+        "shape": "cloud",
+        "role": "external"
+       },
+       {
+        "id": "corpus",
+        "label": "frozen corpus",
+        "sub": "replay at $0",
+        "shape": "cyl",
+        "role": "store"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "label": "evidence loop",
+    "role": "core",
+    "modules": [
+     {
+      "label": "model step",
+      "nodes": [
+       {
+        "id": "loop",
+        "label": "cheap model",
+        "sub": "search, visit, derive, finish",
+        "shape": "hex",
+        "role": "agent",
+        "hot": true
+       }
+      ]
+     },
+     {
+      "label": "deterministic code",
+      "nodes": [
+       {
+        "id": "rows",
+        "label": "ledger rows",
+        "sub": "value + verbatim quote",
+        "shape": "cyl",
+        "role": "store",
+        "hot": true
+       },
+       {
+        "id": "dag",
+        "label": "derivation graph",
+        "sub": "unit-checked arithmetic"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "label": "out",
+    "role": "io",
+    "modules": [
+     {
+      "label": "certify chain",
+      "nodes": [
+       {
+        "id": "cert",
+        "label": "certify",
+        "sub": "deterministic clauses",
+        "shape": "diamond",
+        "role": "gate",
+        "hot": true
+       }
+      ]
+     },
+     {
+      "label": "result",
+      "nodes": [
+       {
+        "id": "v",
+        "label": "ANSWER / PARTIAL / ABSTAIN",
+        "sub": "per-claim recheck",
+        "shape": "doc",
+        "hot": true
+       },
+       {
+        "id": "log",
+        "label": "audit log",
+        "sub": "every LLM call by call_id",
+        "shape": "doc"
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "edges": [
+   [
+    "q",
+    "loop",
+    "",
+    "hot"
+   ],
+   [
+    "web",
+    "loop"
+   ],
+   [
+    "corpus",
+    "loop",
+    "replay"
+   ],
+   [
+    "loop",
+    "rows",
+    "quote",
+    "hot"
+   ],
+   [
+    "rows",
+    "dag"
+   ],
+   [
+    "rows",
+    "cert",
+    "",
+    "hot"
+   ],
+   [
+    "dag",
+    "cert"
+   ],
+   [
+    "cert",
+    "v",
+    "",
+    "hot"
+   ],
+   [
+    "loop",
+    "log"
+   ]
+  ]
+ }
+}
